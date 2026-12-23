@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
+import com.abaan.wrap.shared.backup.BackupLimits
 import com.abaan.wrap.ui.platform.ReceiptPhotos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,7 +24,11 @@ import kotlin.math.max
 class ReceiptStore(private val context: Context) : ReceiptPhotos {
     val directory: File get() = File(context.filesDir, DIRECTORY).apply { mkdirs() }
 
-    fun file(name: String): File = File(directory, name)
+    /**
+     * The photo called [name], or null if that isn't a receipt name. Names come from the database,
+     * which a restored backup fills, so "../databases/wrap.db" must never become a path.
+     */
+    fun file(name: String): File? = name.takeIf(BackupLimits::isReceiptName)?.let { File(directory, it) }
 
     /** A content Uri the camera app can write a new photo to; pass it to [import] afterwards. */
     override fun newCameraTarget(): String {
@@ -48,7 +53,7 @@ class ReceiptStore(private val context: Context) : ReceiptPhotos {
             val rotation = context.contentResolver.openInputStream(uri)?.use { rotationOf(ExifInterface(it)) } ?: 0
             val bitmap = scaleAndRotate(decoded, rotation)
             val name = "${UUID.randomUUID()}.jpg"
-            file(name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+            File(directory, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
             name
         }.getOrNull()
     }
@@ -58,7 +63,7 @@ class ReceiptStore(private val context: Context) : ReceiptPhotos {
     /** A downscaled copy for showing on screen. */
     private suspend fun loadBitmap(name: String, maxSide: Int): Bitmap? = withContext(Dispatchers.IO) {
         val target = file(name)
-        if (name.isBlank() || !target.exists()) return@withContext null
+        if (target == null || !target.exists()) return@withContext null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(target.path, bounds)
         val options = BitmapFactory.Options().apply {
@@ -68,7 +73,7 @@ class ReceiptStore(private val context: Context) : ReceiptPhotos {
     }
 
     override fun delete(name: String) {
-        if (name.isNotBlank()) file(name).delete()
+        file(name)?.delete()
     }
 
     fun uriFor(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)

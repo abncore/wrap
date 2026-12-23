@@ -41,6 +41,13 @@ object BackupRules {
             expect(ids.toSet().size == ids.size) { "$table has duplicate ids" }
         }
 
+        val tables = mapOf(
+            "clients" to file.clients, "jobs" to file.jobs, "time logs" to file.timeLogs, "payments" to file.payments,
+            "spending" to file.spends, "monthly costs" to file.recurringSpends, "crew" to file.crew, "chase log" to file.chaseLog,
+        )
+        tables.forEach { (table, rows) -> expect(rows.size <= BackupLimits.MAX_ROWS) { "too many $table" } }
+        expect(texts(file).all { it.length <= BackupLimits.MAX_TEXT_LENGTH }) { "a piece of text is too long" }
+
         with(file.settings) {
             expect(amount(defaultRate)) { "default rate out of range" }
             expect(dayLength(dayLengthHours)) { "day length out of range" }
@@ -103,6 +110,8 @@ object BackupRules {
             expect(SpendCategory.entries.any { it.name == spend.category }) { "spending ${spend.id} has an unknown category" }
             expect(spend.jobId?.let { it in jobIds } ?: true) { "spending ${spend.id} belongs to a missing job" }
             expect(spend.recurringId?.let { it in recurringIds } ?: true) { "spending ${spend.id} belongs to a missing monthly cost" }
+            // The name becomes a file path on the phone, so it can't point anywhere but a receipt.
+            expect(spend.receipt.isEmpty() || BackupLimits.isReceiptName(spend.receipt)) { "spending ${spend.id} has an invalid receipt name" }
         }
         file.recurringSpends.forEach { recurring ->
             expect(amount(recurring.amount, positive = true)) { "monthly cost ${recurring.id} amount out of range" }
@@ -117,5 +126,17 @@ object BackupRules {
             expect(chase.jobId in jobIds) { "chase ${chase.id} belongs to a missing job" }
             expect(ChaseKind.entries.any { it.name == chase.kind }) { "chase ${chase.id} has an unknown kind" }
         }
+    }
+
+    /** Every piece of free text in the backup. */
+    private fun texts(file: BackupFile): Sequence<String> = sequence {
+        yield(file.settings.currency)
+        with(file.profile) { yieldAll(listOf(name, businessName, address, phone, email, trn, bankDetails, invoicePrefix)) }
+        file.clients.forEach { yieldAll(listOf(it.name, it.company, it.phone, it.email, it.notes)) }
+        file.jobs.forEach { yieldAll(listOfNotNull(it.title, it.role, it.location, it.notes, it.unitBase, it.parking, it.invoiceNumber)) }
+        file.payments.forEach { yield(it.note) }
+        file.spends.forEach { yield(it.note); yield(it.receipt) }
+        file.recurringSpends.forEach { yield(it.note) }
+        file.crew.forEach { yieldAll(listOf(it.name, it.role, it.phone)) }
     }
 }

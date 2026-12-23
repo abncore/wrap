@@ -83,6 +83,21 @@ class BackupRulesTest {
     }
 
     @Test
+    fun receiptNamesThatAreFilePathsAreRefused() {
+        val spend = valid.spends[0]
+        assertEquals(emptyList(), problemsWith(valid.copy(spends = listOf(spend.copy(receipt = "3f2b9c1e.jpg")))))
+        // Deleting this spending used to delete the app's database.
+        assertTrue(problemsWith(valid.copy(spends = listOf(spend.copy(receipt = "../databases/wrap.db")))).isNotEmpty())
+        assertTrue(problemsWith(valid.copy(spends = listOf(spend.copy(receipt = "../shared_prefs/backup.xml")))).isNotEmpty())
+    }
+
+    @Test
+    fun hugeTextIsRefused() {
+        assertTrue(problemsWith(valid.copy(clients = listOf(client.copy(notes = "x".repeat(10_001))))).isNotEmpty())
+        assertEquals(emptyList(), problemsWith(valid.copy(clients = listOf(client.copy(notes = "x".repeat(10_000))))))
+    }
+
+    @Test
     fun checkThrowsAnInvalidBackupError() {
         val error = assertFailsWith<InvalidBackupException> {
             BackupRules.check(valid.copy(jobs = listOf(job.copy(endDate = job.startDate - 1))))
