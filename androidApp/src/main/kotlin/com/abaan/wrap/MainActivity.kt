@@ -1,7 +1,9 @@
 package com.abaan.wrap
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
@@ -18,6 +20,7 @@ import androidx.lifecycle.lifecycleScope
 import com.abaan.wrap.reminders.BudgetNotifications
 import com.abaan.wrap.reminders.ReminderNotifications
 import com.abaan.wrap.shared.data.SettingsRepository
+import com.abaan.wrap.shared.security.AppLockRules
 import com.abaan.wrap.ui.WrapApp
 import com.abaan.wrap.ui.settings.NightShoot
 import androidx.compose.runtime.collectAsState
@@ -50,15 +53,21 @@ class MainActivity : FragmentActivity() {
             pendingJobId.value = intent.jobId()
             pendingOpenMoney.value = intent.opensMoney()
         }
-        // Rotating the screen doesn't lock an app that was already unlocked.
-        val wasUnlocked = savedInstanceState?.getBoolean(KEY_UNLOCKED) == true
+        // Rotating the screen doesn't lock an app that was already unlocked, but coming back after
+        // Android closed the app in the background does.
+        val unlockedAt = savedInstanceState?.getLong(KEY_UNLOCKED_AT, -1L)?.takeIf { it >= 0 }
         lifecycleScope.launch {
             settings.observeSettings().collect { appSettings ->
                 val first = lockEnabled == null
                 lockEnabled = appSettings.appLockEnabled
+                hideFromRecents(appSettings.appLockEnabled)
                 when {
                     first -> {
-                        locked.value = appSettings.appLockEnabled && !wasUnlocked
+                        locked.value = AppLockRules.startsLocked(
+                            lockEnabled = appSettings.appLockEnabled,
+                            unlockedAt = unlockedAt,
+                            now = SystemClock.elapsedRealtime(),
+                        )
                         ready.value = true
                     }
                     // Turning the lock on in Settings doesn't lock you out there and then.
@@ -100,7 +109,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (lockEnabled == true && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > AppLock.GRACE_PERIOD_MS) {
+        if (AppLockRules.locksOnReturn(lockEnabled == true, leftAt, SystemClock.elapsedRealtime())) {
             locked.value = true
         }
     }
@@ -112,7 +121,21 @@ class MainActivity : FragmentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(KEY_UNLOCKED, !locked.value)
+        outState.putLong(KEY_UNLOCKED_AT, if (locked.value) -1L else SystemClock.elapsedRealtime())
+    }
+
+    /**
+     * With the lock on, the app switcher shows a blank card instead of a picture of your money.
+     * Before Android 13 the only way is to block screenshots of the app too.
+     */
+    private fun hideFromRecents(hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!hide)
+        } else if (hide) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -131,6 +154,6 @@ class MainActivity : FragmentActivity() {
         getLongExtra(ReminderNotifications.EXTRA_JOB_ID, 0L).takeIf { it != 0L }
 
     private companion object {
-        const val KEY_UNLOCKED = "unlocked"
+        const val KEY_UNLOCKED_AT = "unlocked_at"
     }
 }

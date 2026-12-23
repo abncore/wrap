@@ -29,9 +29,6 @@ import androidx.fragment.app.FragmentActivity
 
 /** Fingerprint, face or screen-lock protection for the whole app. */
 object AppLock {
-    /** Coming back within this long after leaving the app doesn't ask again. */
-    const val GRACE_PERIOD_MS = 30_000L
-
     @Suppress("DEPRECATION")
     private val authenticators: Int
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) BIOMETRIC_WEAK or DEVICE_CREDENTIAL else BIOMETRIC_WEAK

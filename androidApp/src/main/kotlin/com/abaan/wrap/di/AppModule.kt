@@ -28,7 +28,7 @@ val appModule = module {
     single { ReceiptStore(androidContext()) } bind ReceiptPhotos::class
     single { InvoicePdf(androidContext()) } bind InvoiceWriter::class
     single { CalendarSync(androidContext(), get(), get(), get(), get()) } bind PhoneCalendar::class
-    single { WidgetUpdater(androidContext(), get(), get()) }
+    single { WidgetUpdater(androidContext(), get(), get(), get()) }
     single { BackupManager(androidContext(), get(), get(), get()) } bind BackupFiles::class
     single<ScreenLock> {
         val context = androidContext()

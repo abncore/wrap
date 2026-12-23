@@ -12,6 +12,7 @@ import com.abaan.wrap.MainActivity
 import com.abaan.wrap.R
 import com.abaan.wrap.reminders.ReminderNotifications
 import com.abaan.wrap.shared.data.LedgerRepository
+import com.abaan.wrap.shared.data.SettingsRepository
 import com.abaan.wrap.shared.data.TimeLogRepository
 import com.abaan.wrap.shared.data.Today
 import com.abaan.wrap.shared.model.Dashboard
@@ -22,7 +23,10 @@ import com.abaan.wrap.ui.components.money
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -35,9 +39,10 @@ class WrapWidgetProvider : AppWidgetProvider(), KoinComponent {
     private val ledger: LedgerRepository by inject()
     private val timeLogs: TimeLogRepository by inject()
     private val today: Today by inject()
+    private val settings: SettingsRepository by inject()
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        runAsync { WrapWidget.render(context, ledger.observeDashboard().first(), today) }
+        runAsync { redraw(context) }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -50,8 +55,13 @@ class WrapWidgetProvider : AppWidgetProvider(), KoinComponent {
                 dashboard.openLog != null -> timeLogs.clockOut()
                 todayJob != null -> timeLogs.clockIn(todayJob.job.id)
             }
-            WrapWidget.render(context, ledger.observeDashboard().first(), today)
+            redraw(context)
         }
+    }
+
+    private suspend fun redraw(context: Context) {
+        val hidden = settings.observeSettings().first().appLockEnabled
+        WrapWidget.render(context, ledger.observeDashboard().first(), today, hidden)
     }
 
     /** Broadcast receivers must finish quickly; [goAsync] lets the database work finish first. */
@@ -75,11 +85,16 @@ object WrapWidget {
 
     fun hasWidgets(context: Context): Boolean = ids(context).isNotEmpty()
 
-    fun render(context: Context, dashboard: Dashboard, today: Today) {
+    /**
+     * Draws the widget. With the app lock on ([hidden]), the home screen doesn't show what you're
+     * owed or your job names; the clock button still works.
+     */
+    fun render(context: Context, dashboard: Dashboard, today: Today, hidden: Boolean) {
         val ids = ids(context)
         if (ids.isEmpty()) return
         val views = RemoteViews(context.packageName, R.layout.widget_wrap)
-        views.setTextViewText(R.id.widget_owed, money(dashboard.owedTotal, dashboard.currency))
+        val owed = if (hidden) context.getString(R.string.widget_hidden_amount) else money(dashboard.owedTotal, dashboard.currency)
+        views.setTextViewText(R.id.widget_owed, owed)
 
         val openLog = dashboard.openLog
         val clocked = openLog?.let { log -> dashboard.todayJob?.takeIf { it.job.id == log.jobId } }
@@ -102,7 +117,7 @@ object WrapWidget {
             ) to null
             else -> context.getString(R.string.widget_no_jobs) to null
         }
-        views.setTextViewText(R.id.widget_job, line)
+        views.setTextViewText(R.id.widget_job, if (hidden) context.getString(R.string.widget_locked) else line)
         if (button != null) {
             views.setViewVisibility(R.id.widget_clock, View.VISIBLE)
             views.setTextViewText(R.id.widget_clock, button)
@@ -116,7 +131,7 @@ object WrapWidget {
         }
 
         // Tapping the rest opens the job shown, or the app.
-        val jobId = (clocked ?: todayJob ?: next)?.job?.id
+        val jobId = (clocked ?: todayJob ?: next)?.job?.id?.takeUnless { hidden }
         val open = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             jobId?.let { putExtra(ReminderNotifications.EXTRA_JOB_ID, it) }
@@ -138,12 +153,14 @@ object WrapWidget {
 class WidgetUpdater(
     private val context: Context,
     private val ledger: LedgerRepository,
+    private val settings: SettingsRepository,
     private val today: Today,
 ) {
     fun start(scope: CoroutineScope) {
         scope.launch {
-            ledger.observeDashboard().collect { dashboard ->
-                if (WrapWidget.hasWidgets(context)) WrapWidget.render(context, dashboard, today)
+            val hidden = settings.observeSettings().map { it.appLockEnabled }.distinctUntilChanged()
+            combine(ledger.observeDashboard(), hidden, ::Pair).collect { (dashboard, hide) ->
+                if (WrapWidget.hasWidgets(context)) WrapWidget.render(context, dashboard, today, hide)
             }
         }
     }

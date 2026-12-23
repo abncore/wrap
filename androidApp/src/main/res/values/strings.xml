@@ -79,6 +79,9 @@
     <string name="widget_description">What you\'re owed, your next call time and a clock in button</string>
     <string name="widget_owed">Owed to you</string>
     <string name="widget_placeholder_amount">–</string>
+    <!-- Shown instead of the amount and jobs while the app lock is on -->
+    <string name="widget_hidden_amount">••••</string>
+    <string name="widget_locked">Open Wrap to see your jobs</string>
     <string name="widget_no_jobs">No upcoming jobs</string>
     <string name="widget_today">Today: %1$s</string>
     <string name="widget_next">Next: %1$s</string>
