@@ -146,9 +146,18 @@ object Reports {
 
 /** Comma-separated values that open cleanly in Excel and Google Sheets. */
 object Csv {
-    /** Quotes a field when it contains a comma, quote or line break. */
-    fun field(value: String): String =
-        if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"${value.replace("\"", "\"\"")}\"" else value
+    /**
+     * Quotes a field when it contains a comma, quote or line break. Text that Excel or Sheets would
+     * run as a formula (starting with =, +, -, @, tab or return, like "=HYPERLINK(...)" in a client
+     * name) gets a leading ' so it shows as text. Plain numbers such as "-12.50" are left alone.
+     */
+    fun field(value: String): String {
+        val safe = if (value.firstOrNull() in formulaStarts && !numberPattern.matches(value)) "'$value" else value
+        return if (safe.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"${safe.replace("\"", "\"\"")}\"" else safe
+    }
+
+    private val formulaStarts = setOf('=', '+', '-', '@', '\t', '\r')
+    private val numberPattern = Regex("""^-?\d+(\.\d+)?$""")
 
     fun line(values: List<String>): String = values.joinToString(",") { field(it) }
 

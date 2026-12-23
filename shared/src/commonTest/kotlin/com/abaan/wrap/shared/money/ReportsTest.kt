@@ -73,4 +73,16 @@ class ReportsTest {
         assertEquals("-1.05", Csv.amount(-105))
         assertEquals("2000.00", Csv.amount(2_000_00))
     }
+
+    @Test
+    fun csvTextCannotRunAsASpreadsheetFormula() {
+        assertEquals("\"'=HYPERLINK(\"\"http://x\"\")\"", Csv.field("=HYPERLINK(\"http://x\")"))
+        assertEquals("'+971 50 000 0001", Csv.field("+971 50 000 0001"))
+        assertEquals("'@SUM(A1)", Csv.field("@SUM(A1)"))
+        assertEquals("\"'-1+2,3\"", Csv.field("-1+2,3"))
+        // Amounts and ordinary text are unchanged.
+        assertEquals("-1.05", Csv.field(Csv.amount(-105)))
+        assertEquals("Fuel", Csv.field("Fuel"))
+        assertEquals("-1.05,'=x", Csv.line(listOf("-1.05", "=x")))
+    }
 }
