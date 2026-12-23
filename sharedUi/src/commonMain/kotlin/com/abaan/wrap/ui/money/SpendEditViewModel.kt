@@ -1,5 +1,6 @@
 package com.abaan.wrap.ui.money
 
+import com.abaan.wrap.shared.data.SaveOnce
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abaan.wrap.ui.platform.BudgetAlerts
@@ -56,6 +57,9 @@ class SpendEditViewModel(
     private val budgetNotifications: BudgetAlerts,
     private val receipts: ReceiptPhotos,
 ) : ViewModel() {
+    /** A double tap on Save saves once. */
+    private val saveOnce = SaveOnce()
+
     private var editing: Spend? = null
     private var saved = false
 
@@ -135,7 +139,7 @@ class SpendEditViewModel(
             _state.update { it.copy(errors = setOf(SpendFormError.AMOUNT_INVALID)) }
             return
         }
-        viewModelScope.launch {
+        saveOnce.launch(viewModelScope) {
             val appSettings = settings.getSettings()
             val result = spends.saveAndCheckBudget(
                 spend = Spend(

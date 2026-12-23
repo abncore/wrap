@@ -1,5 +1,6 @@
 package com.abaan.wrap.ui.clients
 
+import com.abaan.wrap.shared.data.SaveOnce
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abaan.wrap.shared.data.ClientRepository
@@ -45,6 +46,9 @@ class ClientEditViewModel(
     private val clients: ClientRepository,
     private val settings: SettingsRepository,
 ) : ViewModel() {
+    /** A double tap on Save saves once. */
+    private val saveOnce = SaveOnce()
+
     private val _state = MutableStateFlow(ClientEditUiState(isNew = clientId == NEW_ID))
     val state: StateFlow<ClientEditUiState> = _state.asStateFlow()
 
@@ -77,7 +81,7 @@ class ClientEditViewModel(
             _state.update { it.copy(errors = errors) }
             return
         }
-        viewModelScope.launch {
+        saveOnce.launch(viewModelScope) {
             clients.save(
                 Client(
                     id = clientId,

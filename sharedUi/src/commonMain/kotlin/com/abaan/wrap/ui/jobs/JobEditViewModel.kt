@@ -1,5 +1,6 @@
 package com.abaan.wrap.ui.jobs
 
+import com.abaan.wrap.shared.data.SaveOnce
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abaan.wrap.shared.data.ClientRepository
@@ -97,6 +98,9 @@ class JobEditViewModel(
     private val today: Today,
     private val profiles: ProfileRepository,
 ) : ViewModel() {
+    /** A double tap on Save saves once. */
+    private val saveOnce = SaveOnce()
+
     private var existing: Job? = null
     private var existingLogs: List<TimeLog> = emptyList()
 
@@ -216,7 +220,7 @@ class JobEditViewModel(
             vatRate = if (form.addVat) vatRate() else 0.0,
         )
 
-        viewModelScope.launch {
+        saveOnce.launch(viewModelScope) {
             val id = if (existing == null && state.finished) {
                 val shifts = hours?.let {
                     Shifts.fromHoursPerDay(form.startDate, form.endDate, form.callTime ?: DEFAULT_SHIFT_START, it, today.timeZone)

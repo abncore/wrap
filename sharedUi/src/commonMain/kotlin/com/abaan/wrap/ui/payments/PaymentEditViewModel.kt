@@ -1,5 +1,6 @@
 package com.abaan.wrap.ui.payments
 
+import com.abaan.wrap.shared.data.SaveOnce
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abaan.wrap.shared.data.LedgerRepository
@@ -48,6 +49,9 @@ class PaymentEditViewModel(
     private val settings: SettingsRepository,
     today: Today,
 ) : ViewModel() {
+    /** A double tap on Save saves once. */
+    private val saveOnce = SaveOnce()
+
     private var editing: Payment? = null
 
     private val _state = MutableStateFlow(PaymentEditUiState(date = today.date(), isNew = paymentId == NEW_ID))
@@ -114,7 +118,7 @@ class PaymentEditViewModel(
             _state.update { it.copy(errors = errors) }
             return
         }
-        viewModelScope.launch {
+        saveOnce.launch(viewModelScope) {
             payments.save(
                 Payment(
                     id = editing?.id ?: NEW_ID,

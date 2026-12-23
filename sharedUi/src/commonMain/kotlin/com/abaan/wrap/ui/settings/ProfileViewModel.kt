@@ -1,5 +1,6 @@
 package com.abaan.wrap.ui.settings
 
+import com.abaan.wrap.shared.data.SaveOnce
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abaan.wrap.shared.data.ProfileRepository
@@ -22,6 +23,9 @@ data class ProfileUiState(
 class ProfileViewModel(
     private val profiles: ProfileRepository,
 ) : ViewModel() {
+    /** A double tap on Save saves once. */
+    private val saveOnce = SaveOnce()
+
     private val _state = MutableStateFlow(ProfileUiState())
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
 
@@ -43,7 +47,7 @@ class ProfileViewModel(
             _state.update { it.copy(nextNumberInvalid = true) }
             return
         }
-        viewModelScope.launch {
+        saveOnce.launch(viewModelScope) {
             profiles.save(state.profile.copy(nextInvoiceNumber = next))
             _state.update { it.copy(done = true) }
         }
