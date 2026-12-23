@@ -26,6 +26,9 @@ data class ClientForm(
 
 enum class ClientFormError { NAME_REQUIRED, TERMS_INVALID, RATE_INVALID }
 
+/** Same limit as the default payment terms in Settings. */
+private const val MAX_TERMS_DAYS = 365
+
 data class ClientEditUiState(
     val loading: Boolean = true,
     val isNew: Boolean = true,
@@ -67,7 +70,7 @@ class ClientEditViewModel(
         val form = _state.value.form
         val errors = buildSet {
             if (form.name.isBlank()) add(ClientFormError.NAME_REQUIRED)
-            if (form.paymentTerms.isNotBlank() && form.paymentTerms.toIntOrNull() == null) add(ClientFormError.TERMS_INVALID)
+            if (form.paymentTerms.isNotBlank() && form.paymentTerms.toIntOrNull() !in 0..MAX_TERMS_DAYS) add(ClientFormError.TERMS_INVALID)
             if (form.defaultRate.isNotBlank() && MoneyFormat.parse(form.defaultRate) == null) add(ClientFormError.RATE_INVALID)
         }
         if (errors.isNotEmpty()) {

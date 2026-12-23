@@ -3,6 +3,12 @@ package com.abaan.wrap.shared.money
 /** Converts between minor units (fils) and text. All supported currencies have two decimals. */
 object MoneyFormat {
     private const val MINOR_PER_MAJOR = 100L
+
+    /**
+     * The largest amount the app accepts: 1 billion in major units. Far above any real fee, and low
+     * enough that adding up millions of them can't overflow.
+     */
+    const val MAX_AMOUNT = 1_000_000_000L * MINOR_PER_MAJOR
     private val inputPattern = Regex("""^\d+(\.\d{0,2})?$|^\.\d{1,2}$""")
 
     /** "AED 1,250.50" */
@@ -29,7 +35,8 @@ object MoneyFormat {
 
     /**
      * Parses user input such as "1,250.5", " 300 " or ".75" into minor units.
-     * Returns null for anything that is not a non-negative amount with at most two decimals.
+     * Returns null for anything that is not a non-negative amount with at most two decimals, or is
+     * above [MAX_AMOUNT].
      */
     fun parse(input: String): Long? {
         val cleaned = input.trim().replace(",", "").replace(" ", "")
@@ -37,8 +44,8 @@ object MoneyFormat {
         val parts = cleaned.split('.')
         val major = parts[0].ifEmpty { "0" }.toLongOrNull() ?: return null
         val fraction = parts.getOrNull(1).orEmpty().padEnd(2, '0').ifEmpty { "00" }.toLong()
-        if (major > Long.MAX_VALUE / MINOR_PER_MAJOR - 1) return null
-        return major * MINOR_PER_MAJOR + fraction
+        if (major > MAX_AMOUNT / MINOR_PER_MAJOR) return null
+        return (major * MINOR_PER_MAJOR + fraction).takeIf { it <= MAX_AMOUNT }
     }
 
     private fun groupThousands(value: Long): String {

@@ -118,6 +118,7 @@ class BackupRepository(
         if (file.format > BackupFile.FORMAT || file.schemaVersion > WrapDatabase.Schema.version) {
             throw InvalidBackupException("Backup is from a newer version of Wrap")
         }
+        BackupRules.check(file)
         return file
     }
 }

@@ -44,6 +44,13 @@ class MoneyFormatTest {
     }
 
     @Test
+    fun capsAmountsSoTotalsCannotOverflow() {
+        assertEquals(MoneyFormat.MAX_AMOUNT, MoneyFormat.parse("1000000000"))
+        assertNull(MoneyFormat.parse("1000000000.01"))
+        assertNull(MoneyFormat.parse("92233720368547758"))
+    }
+
+    @Test
     fun parseRoundTripsToInput() {
         listOf(0L, 5L, 1_00L, 1_250_50L, 987_654_32L).forEach { minor ->
             assertEquals(minor, MoneyFormat.parse(MoneyFormat.toInput(minor)))

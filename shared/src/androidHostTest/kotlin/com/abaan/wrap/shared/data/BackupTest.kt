@@ -95,4 +95,29 @@ class BackupTest {
         val future = repos.backup.export().replace("\"schemaVersion\": 10", "\"schemaVersion\": 99")
         assertFailsWith<InvalidBackupException> { repos.backup.restore(future) }
     }
+
+    @Test
+    fun aBackupWithBadDataIsRefusedAndNothingChanges() = runTest {
+        val source = Repos(inMemoryDatabase())
+        val clientId = source.clients.save(Client(name = "Falcon Productions"))
+        source.jobs.save(
+            Job(
+                clientId = clientId, title = "Desert shoot", startDate = LocalDate(2026, 3, 10), endDate = LocalDate(2026, 3, 11),
+                rateType = RateType.DAY, rate = 1_500_00, dayLengthHours = 10.0, otMultiplier = 1.5,
+            ),
+        )
+        val text = source.backup.export()
+        // An unknown status used to be restored and then crash the app on every launch.
+        val badStatus = text.replace(Regex(""""status": "[A-Z_]+""""), """"status": "HACKED"""")
+        assertTrue("HACKED" in badStatus)
+        // A job ending before it starts.
+        val endsFirst = text.replace(Regex(""""endDate": \d+"""), "\"endDate\": 1")
+
+        val phone = Repos(inMemoryDatabase())
+        phone.clients.save(Client(name = "My client"))
+        assertFailsWith<InvalidBackupException> { phone.backup.summarize(badStatus) }
+        assertFailsWith<InvalidBackupException> { phone.backup.restore(badStatus) }
+        assertFailsWith<InvalidBackupException> { phone.backup.restore(endsFirst) }
+        assertEquals(listOf("My client"), phone.clients.observeClients().first().map { it.name })
+    }
 }
