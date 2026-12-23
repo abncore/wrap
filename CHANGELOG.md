@@ -7,6 +7,25 @@ All notable changes to Wrap are listed here. The format follows
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-23
+
+A security update. Updating keeps all your data.
+
+### Security
+- **Backups:** a backup file is now checked before it replaces anything. A crafted backup could
+  make the app read or delete its own files (including its database); receipt names are now
+  limited to plain photo names. Backups have size limits, receipt files must be real photos, and
+  bad values (negative amounts, a job ending before it starts, unknown statuses that used to crash
+  the app on every launch) are refused.
+- **App lock:** reopening Wrap after Android closed it in the background now asks to unlock
+  again. With the lock on, the app switcher no longer shows a picture of the app, and the
+  home-screen widget hides the owed amount and job names.
+- **Double taps:** a quick double tap on Save no longer adds the same job, payment or spending
+  twice.
+- **CSV export:** text that a spreadsheet would run as a formula (like `=HYPERLINK(...)`) now
+  shows as plain text.
+- Amounts are capped at 1 billion, and a client's payment terms must be 0 to 365 days.
+
 ## [2.0.0] - 2026-11-23
 
 Wrap 2 is a new design and the first version for iPhone.
@@ -92,7 +111,8 @@ First release.
 ### Fixed
 - Clocking in on finished jobs, and other issues found while testing on a device.
 
-[Unreleased]: ../../compare/v2.0.0...HEAD
+[Unreleased]: ../../compare/v2.0.1...HEAD
+[2.0.1]: ../../compare/v2.0.0...v2.0.1
 [2.0.0]: ../../compare/v0.5.0...v2.0.0
 [0.5.0]: ../../compare/v0.4.0...v0.5.0
 [0.4.0]: ../../compare/v0.3.0...v0.4.0
